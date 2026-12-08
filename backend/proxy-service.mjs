@@ -159,11 +159,13 @@ function transformProxiedHtml(html, finalUrl, bridgePath) {
     .replace(/<meta[^>]+http-equiv=["']?Content-Security-Policy["']?[^>]*>/gi, "")
     .replace(/<meta[^>]+http-equiv=["']?X-Frame-Options["']?[^>]*>/gi, "");
 
-  // Route external stylesheet links through /api/proxy so @font-face fonts load same-origin without CORS errors
-  output = output.replace(
-    /<link\b([^>]*\brel=["']?stylesheet["']?[^>]*\bhref=)(["'])([^"']+)\2([^>]*)>/gi,
-    (full, pre, quote, href, post) => `${pre}${quote}${toProxyUrl(href, finalUrl)}${quote}${post}>`
-  );
+  // Route external stylesheet links (regardless of attribute order) through /api/proxy so @font-face fonts load same-origin
+  output = output.replace(/<link\b[^>]*>/gi, (tag) => {
+    if (!/\brel=["']?stylesheet\b/i.test(tag)) return tag;
+    return tag.replace(/\bhref=(["'])([^"']+)\1/i, (_m, quote, href) => {
+      return `href=${quote}${toProxyUrl(href, finalUrl)}${quote}`;
+    });
+  });
 
   const safeBase = finalUrl.replace(/"/g, "&quot;");
   const baseAndShim = `<base href="${safeBase}">${buildHeadProxyShim(finalUrl)}`;
@@ -188,7 +190,7 @@ async function fetchWithValidatedRedirects(initialUrl, maxRedirects = 5) {
   for (let i = 0; i <= maxRedirects; i++) {
     const parsed = await assertSafeExternalUrl(currentUrl);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
+    const timer = setTimeout(() => controller.abort(), 8000);
     let response;
     try {
       response = await fetch(parsed.toString(), {
