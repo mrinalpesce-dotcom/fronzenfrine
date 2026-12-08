@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passport Seva Test Portal — New User Registration</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f7fb; color: #1e293b; line-height: 1.6; }
+    header { background: #0f3d5e; color: #fff; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 780px; margin: 28px auto; padding: 0 20px 48px; display: grid; gap: 18px; }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 22px; }
+    h2 { margin-top: 0; color: #0f3d5e; font-size: 18px; }
+    .field { display: grid; gap: 5px; margin-bottom: 14px; }
+    label { font-size: 13px; font-weight: bold; }
+    input, select { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    .error-banner { background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; }
+    .btn { background: #0f3d5e; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; }
+    .btn-warn { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>New User Registration</strong>
+      <div style="font-size:12px;opacity:0.85;">Step 2 of 3 · Registration &amp; Validation Test</div>
+    </div>
+    <a href="index.html" style="color:#fff;font-size:13px;">← Back to Home</a>
+  </header>
+
+  <main>
+    <div id="sessionBanner" class="error-banner" role="alert" hidden>
+      Session expired: Your portal session appears to have expired. Please sign in again.
+    </div>
+
+    <section id="applicant-details">
+      <h2>1. Applicant Details</h2>
+      <form id="regForm" novalidate>
+        <div id="formErrorBox" class="error-banner" role="alert" hidden></div>
+
+        <div class="field">
+          <label for="fullName">Applicant Full Legal Name *</label>
+          <input id="fullName" name="fullName" type="text" required placeholder="As shown on Aadhaar / Birth Certificate">
+        </div>
+
+        <div class="field">
+          <label for="dobInput">Date of Birth (DD/MM/YYYY) *</label>
+          <input id="dobInput" name="dob" type="text" required placeholder="DD/MM/YYYY (e.g. 15/08/1998)">
+        </div>
+
+        <div class="field">
+          <label for="districtSelect">Passport Office District *</label>
+          <select id="districtSelect" name="district" required>
+            <option value="">-- Select District --</option>
+            <option value="Bengaluru">Bengaluru</option>
+            <option value="Mumbai">Mumbai</option>
+            <option value="New Delhi">New Delhi</option>
+            <option value="Chennai">Chennai</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="emailInput">Email Address *</label>
+          <input id="emailInput" name="email" type="email" required placeholder="name@example.com">
+        </div>
+
+        <div class="field">
+          <label for="docUpload">Address Proof Upload (PDF only, optional)</label>
+          <input id="docUpload" name="docUpload" type="file" accept=".pdf">
+        </div>
+
+        <button type="submit" class="btn">Register &amp; Continue →</button>
+        <button type="button" id="simExpireBtn" class="btn-warn" style="margin-left:8px;">Simulate Session Expiry</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("regForm");
+    const errBox = document.getElementById("formErrorBox");
+    const dobInput = document.getElementById("dobInput");
+    const districtSelect = document.getElementById("districtSelect");
+    const fullName = document.getElementById("fullName");
+    const emailInput = document.getElementById("emailInput");
+    const docUpload = document.getElementById("docUpload");
+
+    function showErr(field, msg) {
+      [fullName, dobInput, districtSelect, emailInput, docUpload].forEach((f) => f.removeAttribute("aria-invalid"));
+      if (field) field.setAttribute("aria-invalid", "true");
+      errBox.textContent = msg;
+      errBox.hidden = false;
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      errBox.hidden = true;
+
+      if (!fullName.value.trim()) {
+        return showErr(fullName, "Please enter your full legal name.");
+      }
+      if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dobInput.value.trim())) {
+        return showErr(dobInput, "Invalid date format. Expected DD/MM/YYYY.");
+      }
+      if (!districtSelect.value) {
+        return showErr(districtSelect, "Please enter your district.");
+      }
+      if (!emailInput.value.includes("@")) {
+        return showErr(emailInput, "Please enter a valid email address.");
+      }
+      const file = docUpload.files?.[0];
+      if (file && !file.name.toLowerCase().endsWith(".pdf")) {
+        return showErr(docUpload, "Invalid file format. Only PDF files are accepted.");
+      }
+      window.location.href = "dashboard.html";
+    });
+
+    document.getElementById("simExpireBtn").addEventListener("click", () => {
+      document.getElementById("sessionBanner").hidden = false;
+    });
+  </script>
+  <script src="../../morph-bridge.js"></script>
+</body>
+</html>

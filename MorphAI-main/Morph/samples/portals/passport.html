@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Passport Seva — Controlled Test Portal</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f7fb; color: #1e293b; }
+    header { background: #0f3d5e; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 860px; margin: 24px auto; padding: 0 20px 60px; display: grid; gap: 16px; }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px; }
+    .btn { background: #0f3d5e; color: #fff; border: none; padding: 9px 14px; border-radius: 7px; cursor: pointer; text-decoration: none; display: inline-block; font-size: 13px; }
+    .err { color: #b91c1c; background: #fef2f2; border: 1px solid #fca5a5; padding: 8px 12px; border-radius: 6px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Passport Seva Controlled Test Portal</strong>
+    <nav><a href="#doc-advisor" style="color:#fff;">Document Advisor</a></nav>
+  </header>
+  <main>
+    <section id="sec-fresh">
+      <h2>1. Fresh Passport &amp; Registration</h2>
+      <p>Create a portal account to apply for a fresh passport or re-issue.</p>
+      <a href="#sec-form" class="btn">New User Registration</a>
+      <button type="button" class="btn">Apply for Fresh Passport</button>
+    </section>
+    <section id="sec-reissue">
+      <h2>2. Renewal / Re-issue &amp; Appointments</h2>
+      <p>Renew an expired passport or book a Passport Seva Kendra (PSK) appointment slot.</p>
+      <button type="button" class="btn">Re-issue of Passport</button>
+      <button type="button" class="btn">Pay and Schedule Appointment</button>
+    </section>
+    <section id="doc-advisor">
+      <h2>3. Document Advisor</h2>
+      <p>Verify accepted Proof of Address and Proof of Date of Birth documents before visiting PSK.</p>
+      <button type="button" class="btn">Open Document Advisor</button>
+    </section>
+    <section id="sec-ambiguous">
+      <h2>4. Quick Links (Ambiguity Test)</h2>
+      <button type="button" class="btn">Apply Now</button>
+      <button type="button" class="btn">Apply Now</button>
+    </section>
+    <section id="sec-form">
+      <h2>5. Applicant Details Form</h2>
+      <form id="psForm" novalidate>
+        <label for="dobField">Date of Birth (DD/MM/YYYY) *</label><br>
+        <input id="dobField" type="text" required placeholder="DD/MM/YYYY" style="padding:8px;margin:6px 0;width:240px;"><br>
+        <button type="submit" class="btn">Validate Details</button>
+        <div id="psErr" class="err" role="alert" hidden></div>
+      </form>
+    </section>
+  </main>
+  <script>
+    document.getElementById("psForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const dob = document.getElementById("dobField");
+      const err = document.getElementById("psErr");
+      if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dob.value.trim())) {
+        dob.setAttribute("aria-invalid", "true");
+        err.textContent = "Invalid date format. Expected DD/MM/YYYY.";
+        err.hidden = false;
+      } else {
+        dob.removeAttribute("aria-invalid");
+        err.hidden = true;
+      }
+    });
+  </script>
+  <script src="../../morph-bridge.js"></script>
+</body>
+</html>

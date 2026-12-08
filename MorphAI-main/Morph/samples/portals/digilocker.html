@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>DigiLocker — Controlled Test Portal</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f8fafc; color: #1e293b; }
+    header { background: #4338ca; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 860px; margin: 24px auto; padding: 0 20px 60px; display: grid; gap: 16px; }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px; }
+    .btn { background: #4338ca; color: #fff; border: none; padding: 9px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+    .err { color: #b91c1c; background: #fef2f2; border: 1px solid #fca5a5; padding: 8px 12px; border-radius: 6px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>DigiLocker Controlled Test Portal</strong>
+    <div><button type="button" class="btn">Sign In</button> <button type="button" class="btn">Sign Up</button></div>
+  </header>
+  <main>
+    <section id="sec-issued">
+      <h2>1. Issued Documents</h2>
+      <p>Official digitally signed documents fetched from central and state issuers appear here.</p>
+      <button type="button" class="btn">Issued Documents</button>
+      <button type="button" class="btn">Download PDF</button>
+    </section>
+    <section id="sec-issuers">
+      <h2>2. Search Documents &amp; Issuers</h2>
+      <p>Select an issuer such as CBSE, UIDAI, or Ministry of Road Transport to fetch records.</p>
+      <button type="button" class="btn">Search Documents</button>
+    </section>
+    <section id="sec-fetch">
+      <h2>3. Fetch Issuer Document</h2>
+      <form id="dlForm" novalidate>
+        <label for="dlDocId">Registration / Roll Number *</label><br>
+        <input id="dlDocId" type="text" required placeholder="Exact Roll No / DL No" style="padding:8px;margin:6px 0;width:240px;"><br>
+        <button type="submit" class="btn">Get Document</button>
+        <div id="dlErr" class="err" role="alert" hidden></div>
+      </form>
+    </section>
+  </main>
+  <script>
+    document.getElementById("dlForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("dlDocId");
+      const err = document.getElementById("dlErr");
+      if (!input.value.trim()) {
+        input.setAttribute("aria-invalid", "true");
+        err.textContent = "No record found. Please enter exact registration or roll number.";
+        err.hidden = false;
+      } else {
+        err.hidden = true;
+      }
+    });
+  </script>
+  <script src="../../morph-bridge.js"></script>
+</body>
+</html>

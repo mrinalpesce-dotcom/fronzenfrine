@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Parivahan Sewa (Sarathi &amp; Vahan) — Controlled Test Portal</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f8fafc; color: #1e293b; }
+    header { background: #0f766e; color: #fff; padding: 16px 24px; }
+    main { max-width: 860px; margin: 24px auto; padding: 0 20px 60px; display: grid; gap: 16px; }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px; }
+    .btn { background: #0f766e; color: #fff; border: none; padding: 9px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+    .err { color: #b91c1c; background: #fef2f2; border: 1px solid #fca5a5; padding: 8px 12px; border-radius: 6px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header><strong>Parivahan Sewa (Sarathi &amp; Vahan) Controlled Test Portal</strong></header>
+  <main>
+    <section id="sec-sarathi">
+      <h2>1. Driving &amp; Learner's Licence (Sarathi)</h2>
+      <p>Select your State on Sarathi to apply for a Learner's Licence or permanent Driving Licence.</p>
+      <button type="button" class="btn">Apply for Learner Licence</button>
+      <button type="button" class="btn">Apply for Driving Licence</button>
+      <button type="button" class="btn">Appointments Slot Booking</button>
+    </section>
+    <section id="sec-vahan">
+      <h2>2. Vehicle Related Services (Vahan)</h2>
+      <p>Check RC details, road tax payment, and vehicle ownership transfer services.</p>
+      <button type="button" class="btn">Vehicle Related Services</button>
+    </section>
+    <section id="sec-challan">
+      <h2>3. e-Challan &amp; Application Status</h2>
+      <form id="pariForm" novalidate>
+        <label for="applInput">Application Number *</label><br>
+        <input id="applInput" type="text" required placeholder="Application Number" style="padding:8px;margin:6px 0;width:240px;"><br>
+        <button type="submit" class="btn">Application Status</button>
+        <button type="button" class="btn">e-Challan</button>
+        <div id="pariErr" class="err" role="alert" hidden></div>
+      </form>
+    </section>
+  </main>
+  <script>
+    document.getElementById("pariForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("applInput");
+      const err = document.getElementById("pariErr");
+      if (!input.value.trim()) {
+        input.setAttribute("aria-invalid", "true");
+        err.textContent = "Please enter your Application Number.";
+        err.hidden = false;
+      } else {
+        err.hidden = true;
+      }
+    });
+  </script>
+  <script src="../../morph-bridge.js"></script>
+</body>
+</html>

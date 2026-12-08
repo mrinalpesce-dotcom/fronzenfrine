@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "MorphWeb AI Companion",
+  "version": "1.1.0",
+  "description": "Live AI-powered navigation, Shadow DOM blue arrow guidance, and form error help on official government websites.",
+  "permissions": ["activeTab", "tabs", "sidePanel", "scripting", "storage"],
+  "host_permissions": ["http://localhost:5173/*", "https://*/*", "http://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open MorphWeb Copilot"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

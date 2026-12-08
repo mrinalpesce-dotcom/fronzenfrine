@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passport Seva Test Portal — Home</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f7fb; color: #1e293b; line-height: 1.6; }
+    header { background: #0f3d5e; color: #fff; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 900px; margin: 28px auto; padding: 0 20px; display: grid; gap: 18px; }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 22px; }
+    h2 { margin-top: 0; color: #0f3d5e; font-size: 18px; }
+    .btn { display: inline-block; background: #0f3d5e; color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; font-size: 13px; }
+    .btn-sec { display: inline-block; background: #e2e8f0; color: #0f172a; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; font-size: 13px; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Passport Seva Citizen Portal (Multi-Page Test)</strong>
+      <div style="font-size:12px;opacity:0.85;">Step 1 of 3 · Portal Home</div>
+    </div>
+    <a href="register.html" class="btn" style="background:#2563eb;">New User Registration →</a>
+  </header>
+
+  <main>
+    <section id="welcome-actions">
+      <h2>1. Start Your Passport Application</h2>
+      <p>New applicants must create a portal login ID before filling out the Fresh Passport or Re-issue form and scheduling a Passport Seva Kendra (PSK) appointment.</p>
+      <a href="register.html" class="btn">New User Registration</a>
+      <a href="dashboard.html" class="btn-sec">Existing User Login / Dashboard</a>
+    </section>
+
+    <section id="document-guide">
+      <h2>2. Documents &amp; Eligibility Overview</h2>
+      <ul>
+        <li><strong>Proof of Present Address:</strong> Aadhaar, recent utility bill, or registered rent agreement.</li>
+        <li><strong>Proof of Date of Birth:</strong> Birth Certificate, PAN Card, or 10th Certificate.</li>
+        <li><strong>Application Types:</strong> Normal (36/60 pages) or Tatkaal expedited processing.</li>
+      </ul>
+    </section>
+
+    <section id="fee-overview">
+      <h2>3. Application Fees Summary</h2>
+      <p>Standard adult 36-page Normal passport fee is ₹1,500; Tatkaal expedited fee is ₹3,500. Always verify exact fee rules before payment.</p>
+    </section>
+  </main>
+
+  <script src="../../morph-bridge.js"></script>
+</body>
+</html>

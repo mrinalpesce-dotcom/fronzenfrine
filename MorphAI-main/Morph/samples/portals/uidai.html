@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>UIDAI / Aadhaar — Controlled Test Portal</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f8fafc; color: #1e293b; }
+    header { background: #1e3a8a; color: #fff; padding: 16px 24px; }
+    main { max-width: 860px; margin: 24px auto; padding: 0 20px 60px; display: grid; gap: 16px; }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px; }
+    .btn { background: #1e3a8a; color: #fff; border: none; padding: 9px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+    .err { color: #b91c1c; background: #fef2f2; border: 1px solid #fca5a5; padding: 8px 12px; border-radius: 6px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header><strong>UIDAI / myAadhaar Controlled Test Portal</strong></header>
+  <main>
+    <section id="sec-update">
+      <h2>1. Update Your Aadhaar</h2>
+      <p>Use myAadhaar for online document/address updates with registered mobile OTP.</p>
+      <button type="button" class="btn">Update Aadhaar Online</button>
+      <button type="button" class="btn">Address Update</button>
+    </section>
+    <section id="sec-get">
+      <h2>2. Get Aadhaar &amp; Appointments</h2>
+      <p>Download e-Aadhaar PDF or schedule an Aadhaar Seva Kendra visit.</p>
+      <button type="button" class="btn">Download Aadhaar</button>
+      <button type="button" class="btn">Book an Appointment</button>
+    </section>
+    <section id="sec-status">
+      <h2>3. Check Enrolment &amp; Update Status</h2>
+      <form id="uidaiForm" novalidate>
+        <label for="srnInput">Enter EID / SRN / URN *</label><br>
+        <input id="srnInput" type="text" required placeholder="14-digit EID or SRN" style="padding:8px;margin:6px 0;width:240px;"><br>
+        <button type="submit" class="btn">Check Enrolment &amp; Update Status</button>
+        <div id="uidaiErr" class="err" role="alert" hidden></div>
+      </form>
+    </section>
+  </main>
+  <script>
+    document.getElementById("uidaiForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("srnInput");
+      const err = document.getElementById("uidaiErr");
+      if (!input.value.trim()) {
+        input.setAttribute("aria-invalid", "true");
+        err.textContent = "Please enter your EID / SRN / URN.";
+        err.hidden = false;
+      } else {
+        input.removeAttribute("aria-invalid");
+        err.hidden = true;
+      }
+    });
+  </script>
+  <script src="../../morph-bridge.js"></script>
+</body>
+</html>

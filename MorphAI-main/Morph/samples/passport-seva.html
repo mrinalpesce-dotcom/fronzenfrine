@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passport Seva — National Citizen Travel Portal (Sample)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #1f2937; line-height: 1.65; }
+    header { background: #0f3d5e; color: #fff; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    header h1 { margin: 0; font-size: 20px; }
+    header span { font-size: 12px; background: rgba(255,255,255,0.16); padding: 4px 10px; border-radius: 999px; }
+    nav { background: #17527c; padding: 10px 28px; display: flex; gap: 18px; flex-wrap: wrap; }
+    nav a { color: #e2eff8; text-decoration: none; font-size: 13px; }
+    main { max-width: 960px; margin: 24px auto; padding: 0 20px 48px; display: grid; gap: 18px; }
+    section { background: #fff; border: 1px solid #d8e0ea; border-radius: 10px; padding: 20px 24px; }
+    h2 { margin-top: 0; color: #0f3d5e; font-size: 18px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; }
+    th { background: #eef4f9; color: #0f3d5e; }
+    .notice { background: #fff7ed; border-left: 4px solid #d97706; padding: 12px 14px; border-radius: 6px; font-size: 14px; }
+    .btn { display: inline-block; background: #0f3d5e; color: #fff; padding: 9px 16px; border-radius: 6px; border: none; font-size: 13px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Passport Seva Citizen Services Portal</h1>
+      <small>Ministry of External Affairs · Interactive Government Demo</small>
+    </div>
+    <span>Official Guide</span>
+  </header>
+
+  <nav aria-label="Portal sections">
+    <a href="#eligibility">Eligibility</a>
+    <a href="#documents">Required Documents</a>
+    <a href="#fees">Fee Schedule</a>
+    <a href="#steps">Application Steps</a>
+    <a href="#tracking">Status &amp; Helpline</a>
+  </nav>
+
+  <main>
+    <section id="eligibility">
+      <h2>1. Eligibility &amp; Application Types</h2>
+      <p>Indian citizens applying for a Fresh Passport, Passport Re-issue (expired, damaged, or pages exhausted), or Tatkaal expedited processing can submit Form-1 online. Minor applicants under 18 years receive a 5-year validity passport (or until age 18); adult applicants receive a 10-year validity passport.</p>
+      <div class="notice"><strong>Important:</strong> Ensure your Aadhaar and current residential address match before booking a Passport Seva Kendra (PSK) appointment.</div>
+    </section>
+
+    <section id="documents">
+      <h2>2. Required Documents Checklist</h2>
+      <ul>
+        <li><strong>Proof of Present Address:</strong> Aadhaar Card, Electricity/Water Bill (last 3 months), Bank Passbook with photo, or Registered Rent Agreement.</li>
+        <li><strong>Proof of Date of Birth:</strong> Birth Certificate issued by Municipal Authority, PAN Card, or Matriculation (10th) Certificate.</li>
+        <li><strong>Identity Verification:</strong> Voter ID (EPIC) or Aadhaar Card in original for biometric verification at PSK.</li>
+        <li><strong>For Re-issue:</strong> Original old passport and self-attested copies of the first two and last two pages.</li>
+      </ul>
+    </section>
+
+    <section id="fees">
+      <h2>3. Fee Schedule &amp; Processing Time</h2>
+      <table>
+        <thead>
+          <tr><th>Service Type</th><th>Normal Fee</th><th>Tatkaal Fee</th><th>Estimated Timeline</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Fresh / Re-issue (36 Pages, Adult)</td><td>₹1,500</td><td>₹3,500</td><td>7–14 days (Normal) / 1–3 days (Tatkaal)</td></tr>
+          <tr><td>Fresh / Re-issue (60 Pages, Adult)</td><td>₹2,000</td><td>₹4,000</td><td>7–14 days (Normal) / 1–3 days (Tatkaal)</td></tr>
+          <tr><td>Minor Passport (Under 18 Years)</td><td>₹1,000</td><td>₹3,000</td><td>7–10 days</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="steps">
+      <h2>4. Step-by-Step Online Application Process</h2>
+      <ol>
+        <li>Register on the Passport Seva portal and select your nearest Passport Seva Kendra (PSK) or POPSK.</li>
+        <li>Fill the Fresh or Re-issue application form carefully and verify spelling against your birth/ID records.</li>
+        <li>Pay the applicable fee online via UPI, NetBanking, or Debit/Credit Card to unlock appointment slots.</li>
+        <li>Visit the PSK on your appointment date with original documents for biometric capture and verification.</li>
+      </ol>
+    </section>
+
+    <section id="tracking">
+      <h2>5. Police Verification &amp; Citizen Helpline</h2>
+      <p>For most normal applications, Police Verification is initiated electronically after your PSK visit. Track your 15-digit File Number anytime under Track Application Status. National Call Centre toll-free helpline: <strong>1800-258-1800</strong> (available 8:00 AM to 10:00 PM).</p>
+    </section>
+  </main>
+
+  <script src="../morph-bridge.js"></script>
+</body>
+</html>

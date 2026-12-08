@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>EPFO — Controlled Test Portal</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f8fafc; color: #1e293b; }
+    header { background: #166534; color: #fff; padding: 16px 24px; }
+    main { max-width: 860px; margin: 24px auto; padding: 0 20px 60px; display: grid; gap: 16px; }
+    section { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 18px; }
+    .btn { background: #166534; color: #fff; border: none; padding: 9px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; }
+    .err { color: #b91c1c; background: #fef2f2; border: 1px solid #fca5a5; padding: 8px 12px; border-radius: 6px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header><strong>EPFO Member &amp; Passbook Controlled Test Portal</strong></header>
+  <main>
+    <section id="sec-uan">
+      <h2>1. For Employees &amp; UAN Services</h2>
+      <p>Activate your 12-digit UAN or open the Member e-Sewa interface.</p>
+      <button type="button" class="btn">Member UAN/Online Service</button>
+      <button type="button" class="btn">Activate UAN</button>
+    </section>
+    <section id="sec-passbook">
+      <h2>2. Member Passbook</h2>
+      <p>View monthly employee and employer EPF contributions and balances.</p>
+      <button type="button" class="btn">Member Passbook</button>
+    </section>
+    <section id="sec-kyc">
+      <h2>3. Manage KYC &amp; Online Claims</h2>
+      <p>Seed Bank Account, PAN, and Aadhaar KYC before submitting Form 31 or 19 claims.</p>
+      <button type="button" class="btn">Manage KYC</button>
+      <button type="button" class="btn">Online Services Claim</button>
+      <button type="button" class="btn">Track Claim Status</button>
+    </section>
+    <section id="sec-err">
+      <h2>4. Server Error Simulation</h2>
+      <button type="button" id="epfo503Btn" class="btn">Simulate Passbook 503</button>
+      <div id="epfoErr" class="err" role="alert" hidden></div>
+    </section>
+  </main>
+  <script>
+    document.getElementById("epfo503Btn").addEventListener("click", () => {
+      const err = document.getElementById("epfoErr");
+      err.textContent = "HTTP 503 Service Unavailable: Passbook portal busy, please try again later.";
+      err.hidden = false;
+    });
+  </script>
+  <script src="../../morph-bridge.js"></script>
+</body>
+</html>

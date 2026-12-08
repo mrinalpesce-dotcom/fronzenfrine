@@ -1,0 +1,14 @@
+{
+  "name": "morph-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Morph AI — Digital accessibility platform with MorphDocs and MorphWeb live website preview, Google search integration, and OpenRouter AI assistant.",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

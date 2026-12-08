@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MorphWeb Copilot Side Panel</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #f8fafc; color: #0f172a; display: flex; flex-direction: column; height: 100vh; }
+    header { padding: 10px 12px; background: #ffffff; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    header strong { font-family: Georgia, serif; font-size: 14px; color: #1d4ed8; }
+    .meta { padding: 6px 12px; font-size: 11px; color: #334155; background: #eff6ff; border-bottom: 1px solid #dbeafe; display: grid; gap: 2px; }
+    .status-row { display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; }
+    #messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
+    .user { align-self: flex-end; background: #1e293b; color: #fff; max-width: 88%; }
+    .bot { align-self: flex-start; background: #ffffff; border: 1px solid #e2e8f0; width: 100%; box-sizing: border-box; }
+    .cite { display: block; margin-top: 6px; font-size: 11px; color: #2563eb; text-decoration: underline; }
+    .hl-btn { margin-top: 6px; margin-right: 4px; background: #eff6ff; border: 1px solid #93c5fd; color: #1d4ed8; font-size: 11px; font-weight: bold; padding: 4px 8px; border-radius: 999px; cursor: pointer; }
+    form { display: flex; gap: 6px; padding: 10px; background: #ffffff; border-top: 1px solid #e2e8f0; }
+    input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 12.5px; }
+    button.send { background: #2563eb; color: #fff; border: none; border-radius: 999px; padding: 8px 14px; font-weight: bold; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>✦ MorphWeb Copilot</strong>
+    <div style="display:flex;gap:4px;">
+      <select id="langSelect" style="font-size:11px;border:1px solid #cbd5e1;border-radius:6px;padding:3px;">
+        <option value="English">EN</option>
+        <option value="Hindi">HI</option>
+        <option value="Kannada">KN</option>
+        <option value="Tamil">TA</option>
+      </select>
+      <button id="scanBtn" style="font-size:11px;padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Scan</button>
+    </div>
+  </header>
+  <div class="meta">
+    <div class="status-row"><span id="providerBadge">AI: Checking...</span><span id="portalBadge">Portal: —</span></div>
+    <div id="tabInfo" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Connecting to active tab…</div>
+  </div>
+  <div id="messages"></div>
+  <form id="chatForm">
+    <input id="chatInput" placeholder="Ask about this government page..." autocomplete="off">
+    <button type="submit" class="send">Ask</button>
+  </form>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
