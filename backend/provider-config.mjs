@@ -93,11 +93,27 @@ export function recordUsage({ ok, promptTokens = 0, candidateTokens = 0, totalTo
 const rateBuckets = new Map();
 
 export function checkRateLimit(clientKey = "local") {
-  const { rateLimitRpm } = getProviderSettings();
+  const rateLimitRpm = Number(getServerConfig("RATE_LIMIT_RPM", "30")) || 30;
   const now = Date.now();
   const windowMs = 60_000;
-  const timestamps = (rateBuckets.get(clientKey) || []).filter((ts) => now - ts < windowMs);
+
+  if (rateBuckets.size > 500) {
+    for (const [key, list] of rateBuckets) {
+      if (list.length === 0 || now - list[list.length - 1] >= windowMs) {
+        rateBuckets.delete(key);
+      }
+    }
+  }
+
+  const existing = rateBuckets.get(clientKey) || [];
+  let startIdx = 0;
+  while (startIdx < existing.length && now - existing[startIdx] >= windowMs) {
+    startIdx++;
+  }
+  const timestamps = startIdx > 0 ? existing.slice(startIdx) : existing;
+
   if (timestamps.length >= rateLimitRpm) {
+    rateBuckets.set(clientKey, timestamps);
     return { allowed: false, retryAfterSec: Math.ceil((windowMs - (now - timestamps[0])) / 1000) };
   }
   timestamps.push(now);

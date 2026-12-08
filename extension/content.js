@@ -23,22 +23,37 @@
   function isVisible(el) {
     if (!el || el.nodeType !== 1) return false;
     if (el === shadowHost || el.closest?.("#morphweb-ext-shadow-host")) return false;
-    const st = window.getComputedStyle(el);
-    if (st.display === "none" || st.visibility === "hidden" || st.opacity === "0") return false;
     const r = el.getBoundingClientRect();
-    return r.width >= 16 && r.height >= 14;
+    if (r.width < 16 || r.height < 14) return false;
+    const st = window.getComputedStyle(el);
+    return st.display !== "none" && st.visibility !== "hidden" && st.opacity !== "0";
   }
 
-  function getLabel(el) {
+  function buildLabelMap() {
+    const map = new Map();
+    document.querySelectorAll("label[for]").forEach((lbl) => {
+      const targetId = lbl.getAttribute("for");
+      if (targetId && !map.has(targetId)) {
+        const txt = cleanText(lbl.textContent);
+        if (txt) map.set(targetId, txt);
+      }
+    });
+    return map;
+  }
+
+  function getLabel(el, labelMap = null) {
     const aria = el.getAttribute("aria-label");
     if (aria) return cleanText(aria);
     if (el.id) {
-      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      if (lbl) return cleanText(lbl.innerText);
+      if (labelMap && labelMap.has(el.id)) return labelMap.get(el.id);
+      if (!labelMap) {
+        const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+        if (lbl) return cleanText(lbl.textContent);
+      }
     }
     const wrap = el.closest("label");
-    if (wrap) return cleanText(wrap.innerText);
-    return cleanText(el.innerText || el.getAttribute("placeholder") || el.getAttribute("name") || el.getAttribute("title") || "");
+    if (wrap) return cleanText(wrap.textContent);
+    return cleanText(el.textContent || el.getAttribute("placeholder") || el.getAttribute("name") || el.getAttribute("title") || "");
   }
 
   function ensureShadow() {
@@ -75,10 +90,11 @@
   }
 
   function extractContext() {
+    const labelMap = buildLabelMap();
     const headings = [];
     document.querySelectorAll("h1, h2, h3").forEach((h) => {
       if (isVisible(h)) {
-        const txt = cleanText(h.innerText);
+        const txt = cleanText(h.textContent);
         if (txt) headings.push(txt.slice(0, 90));
       }
     });
@@ -88,7 +104,7 @@
     let eCount = 1;
     document.querySelectorAll("main section, section, article, form, [role='region']").forEach((el) => {
       if (!isVisible(el)) return;
-      const text = cleanText(el.innerText);
+      const text = cleanText(el.textContent);
       if (text.length < 20) return;
       let id = el.getAttribute(SEC_ATTR);
       if (!id) {
@@ -99,7 +115,7 @@
       sections.push({
         id,
         tag: el.tagName.toLowerCase(),
-        heading: h ? cleanText(h.innerText).slice(0, 90) : el.tagName.toLowerCase(),
+        heading: h ? cleanText(h.textContent).slice(0, 90) : el.tagName.toLowerCase(),
         textPreview: text.slice(0, 360),
       });
     });
@@ -118,7 +134,7 @@
       forms.push({
         id,
         sectionId: sec ? sec.getAttribute(SEC_ATTR) : "",
-        label: getLabel(field).slice(0, 80),
+        label: getLabel(field, labelMap).slice(0, 80),
         type,
         required: field.required || field.getAttribute("aria-required") === "true",
         placeholder: cleanText(field.getAttribute("placeholder") || ""),
@@ -129,7 +145,7 @@
     const buttons = [];
     document.querySelectorAll("button, a[href], input[type='submit'], input[type='button']").forEach((btn) => {
       if (!isVisible(btn)) return;
-      const label = getLabel(btn);
+      const label = getLabel(btn, labelMap);
       if (!label) return;
       let id = btn.getAttribute(EL_ATTR);
       if (!id) {
@@ -149,7 +165,7 @@
     const visibleErrors = [];
     document.querySelectorAll('[role="alert"], .error, .error-banner, .invalid-feedback, [aria-invalid="true"]').forEach((node) => {
       if (!isVisible(node)) return;
-      const text = cleanText(node.innerText || node.validationMessage || "");
+      const text = cleanText(node.textContent || node.validationMessage || "");
       if (!text) return;
       const sec = node.closest(`[${SEC_ATTR}]`);
       visibleErrors.push({ sectionId: sec ? sec.getAttribute(SEC_ATTR) : "", elementId: node.getAttribute(EL_ATTR) || "", text });
@@ -164,7 +180,7 @@
         sectionId: sec ? sec.getAttribute(SEC_ATTR) : "",
         tag: active.tagName.toLowerCase(),
         role: active.getAttribute("role") || active.tagName.toLowerCase(),
-        label: getLabel(active),
+        label: getLabel(active, labelMap),
       };
     }
 
@@ -342,8 +358,17 @@
     return { ok: true, status: "matched" };
   }
 
-  function pushContextIfChanged(force = false) {
-    const ctx = extractContext();
+  let posRaf = 0;
+  function schedulePositionBoxes() {
+    if (tracked.length === 0 || posRaf) return;
+    posRaf = requestAnimationFrame(() => {
+      posRaf = 0;
+      positionBoxes();
+    });
+  }
+
+  function pushContextIfChanged(force = false, preExtractedCtx = null) {
+    const ctx = preExtractedCtx || extractContext();
     const sig = `${ctx.url}|${ctx.sections.length}|${ctx.forms.length}|${ctx.buttons.length}`;
     if (!force && sig === lastCtxSig) return;
     lastCtxSig = sig;
@@ -351,8 +376,8 @@
   }
 
   document.addEventListener("input", () => { userTypingUntil = Date.now() + 2500; }, true);
-  window.addEventListener("scroll", positionBoxes, { passive: true, capture: true });
-  window.addEventListener("resize", positionBoxes);
+  window.addEventListener("scroll", schedulePositionBoxes, { passive: true, capture: true });
+  window.addEventListener("resize", schedulePositionBoxes);
   window.addEventListener("popstate", () => setTimeout(() => pushContextIfChanged(true), 200));
   window.addEventListener("hashchange", () => setTimeout(() => pushContextIfChanged(true), 200));
 
@@ -365,19 +390,25 @@
     };
   });
 
+  let pickerRaf = 0;
   document.addEventListener("mousemove", (e) => {
-    if (!pickerMode || !isVisible(e.target)) return;
-    ensureShadow();
-    if (!pickerBox) {
-      pickerBox = document.createElement("div");
-      pickerBox.className = "picker";
-      shadowRoot.appendChild(pickerBox);
-    }
-    const r = e.target.getBoundingClientRect();
-    pickerBox.style.top = r.top - 2 + "px";
-    pickerBox.style.left = r.left - 2 + "px";
-    pickerBox.style.width = r.width + 4 + "px";
-    pickerBox.style.height = r.height + 4 + "px";
+    if (!pickerMode || pickerRaf) return;
+    const target = e.target;
+    pickerRaf = requestAnimationFrame(() => {
+      pickerRaf = 0;
+      if (!pickerMode || !isVisible(target)) return;
+      ensureShadow();
+      if (!pickerBox) {
+        pickerBox = document.createElement("div");
+        pickerBox.className = "picker";
+        shadowRoot.appendChild(pickerBox);
+      }
+      const r = target.getBoundingClientRect();
+      pickerBox.style.top = r.top - 2 + "px";
+      pickerBox.style.left = r.left - 2 + "px";
+      pickerBox.style.width = r.width + 4 + "px";
+      pickerBox.style.height = r.height + 4 + "px";
+    });
   }, true);
 
   document.addEventListener("click", (e) => {
@@ -419,19 +450,23 @@
     }
   });
 
+  let mutationTimer = null;
   const observer = new MutationObserver((mutations) => {
     const relevant = mutations.some((m) => m.target !== shadowHost && !m.target.closest?.("#morphweb-ext-shadow-host"));
     if (!relevant) return;
-    positionBoxes();
-    const ctx = extractContext();
-    const sig = ctx.visibleErrors.map((e) => e.text).join("|");
-    if (ctx.visibleErrors.length > 0 && sig !== lastErrSig) {
-      lastErrSig = sig;
-      chrome.runtime.sendMessage({ type: "MORPHWEB_ERROR_UPDATE", errors: ctx.visibleErrors, context: ctx }).catch(() => { });
-    } else if (ctx.visibleErrors.length === 0) {
-      lastErrSig = "";
-    }
-    pushContextIfChanged(false);
+    clearTimeout(mutationTimer);
+    mutationTimer = setTimeout(() => {
+      schedulePositionBoxes();
+      const ctx = extractContext();
+      const sig = ctx.visibleErrors.map((e) => e.text).join("|");
+      if (ctx.visibleErrors.length > 0 && sig !== lastErrSig) {
+        lastErrSig = sig;
+        chrome.runtime.sendMessage({ type: "MORPHWEB_ERROR_UPDATE", errors: ctx.visibleErrors, context: ctx }).catch(() => { });
+      } else if (ctx.visibleErrors.length === 0) {
+        lastErrSig = "";
+      }
+      pushContextIfChanged(false, ctx);
+    }, 300);
   });
   if (document.body) {
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "aria-invalid"] });

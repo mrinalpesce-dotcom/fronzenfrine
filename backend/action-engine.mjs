@@ -24,13 +24,19 @@ export const ALLOWED_ACTION_TYPES = new Set([
 const ALLOWED_STYLES = new Set(["blue-glow", "error-red", "soft-focus"]);
 const ALLOWED_ROLES = new Set(["button", "link", "input", "textbox", "select", "combobox", "checkbox", "section", "alert", "any"]);
 
-export function sanitizeTarget(rawTarget = {}, ctx = {}) {
+export function buildContextIndex(ctx = {}) {
   const validSections = new Set((ctx.sections || []).map((s) => s.id));
   const validElements = new Set([
     ...(ctx.forms || []).map((f) => f.id),
     ...(ctx.buttons || []).map((b) => b.id),
   ]);
   if (ctx.selectedElement?.id) validElements.add(ctx.selectedElement.id);
+  return { validSections, validElements };
+}
+
+export function sanitizeTarget(rawTarget = {}, ctxOrIndex = {}) {
+  const { validSections, validElements } =
+    ctxOrIndex.validSections && ctxOrIndex.validElements ? ctxOrIndex : buildContextIndex(ctxOrIndex);
 
   const elementId = validElements.has(rawTarget.elementId) ? String(rawTarget.elementId) : "";
   const sectionId = validSections.has(rawTarget.sectionId) ? String(rawTarget.sectionId) : "";
@@ -42,8 +48,10 @@ export function sanitizeTarget(rawTarget = {}, ctx = {}) {
   return { elementId, sectionId, accessibleName, labelHint, role };
 }
 
-export function validateActionPlan(rawActions, ctx = {}) {
+export function validateActionPlan(rawActions, ctxOrIndex = {}) {
   if (!Array.isArray(rawActions)) return [];
+  const ctxIndex =
+    ctxOrIndex.validSections && ctxOrIndex.validElements ? ctxOrIndex : buildContextIndex(ctxOrIndex);
   const validated = [];
 
   for (const act of rawActions.slice(0, 12)) {
@@ -53,7 +61,7 @@ export function validateActionPlan(rawActions, ctx = {}) {
 
     const clean = { type };
     if (act.target && typeof act.target === "object") {
-      clean.target = sanitizeTarget(act.target, ctx);
+      clean.target = sanitizeTarget(act.target, ctxIndex);
     }
     if (typeof act.style === "string" && ALLOWED_STYLES.has(act.style)) {
       clean.style = act.style;

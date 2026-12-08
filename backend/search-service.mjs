@@ -126,11 +126,33 @@ async function fetchGoogleCse(query, apiKey, cx, portalId = "") {
   }
 }
 
+const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+const SEARCH_CACHE_MAX = 200;
+const searchCache = new Map();
+
+function getCachedSearch(key) {
+  const entry = searchCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > SEARCH_CACHE_TTL_MS) {
+    searchCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function setCachedSearch(key, value) {
+  if (searchCache.size >= SEARCH_CACHE_MAX) {
+    const oldestKey = searchCache.keys().next().value;
+    if (oldestKey !== undefined) searchCache.delete(oldestKey);
+  }
+  searchCache.set(key, { ts: Date.now(), value });
+}
+
 async function fetchDuckDuckGoScoped(query, portalId = "") {
   const endpoint = new URL("https://html.duckduckgo.com/html/");
   endpoint.searchParams.set("q", query);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 3000);
   try {
     const response = await fetch(endpoint, {
       signal: controller.signal,
@@ -185,6 +207,10 @@ async function fetchDuckDuckGoScoped(query, portalId = "") {
  * Live official-source search tool callable by Gemini AI and /api/search.
  */
 export async function searchOfficialSources({ query, portalId = "", googleKey = "", googleCx = "" }) {
+  const cacheKey = `official:${portalId}:${String(query || "").trim().toLowerCase()}`;
+  const cached = getCachedSearch(cacheKey);
+  if (cached) return cached;
+
   const pack = getPortalPack(portalId) || detectPortalFromQuery(query);
   const resolvedPortalId = pack?.portalId || portalId || "";
   const primaryDomain = pack?.officialDomains?.[0] || "gov.in";
@@ -231,7 +257,7 @@ export async function searchOfficialSources({ query, portalId = "", googleKey = 
       }))
     : [];
 
-  return {
+  const payload = {
     query,
     portalId: resolvedPortalId,
     liveSearchStatus,
@@ -245,6 +271,8 @@ export async function searchOfficialSources({ query, portalId = "", googleKey = 
         ? `Retrieved ${officialResults.length} live official source(s) at ${checkedAt}.`
         : "Live official search returned no external snippets (offline or blocked). Rely on verified portal pack URLs and the currently open page.",
   };
+  setCachedSearch(cacheKey, payload);
+  return payload;
 }
 
 export async function searchGovernmentServices({ query, googleKey, googleCx }) {
@@ -259,6 +287,10 @@ export async function searchGovernmentServices({ query, googleKey, googleCx }) {
       results: CURATED_PORTALS.map((p) => ({ ...p, ...classifyDomain(p.url, p.portalId) })),
     };
   }
+
+  const cacheKey = `gov:${trimmed.toLowerCase()}`;
+  const cached = getCachedSearch(cacheKey);
+  if (cached) return cached;
 
   const results = [];
   const directUrl = looksLikeUrlOrDomain(trimmed);
@@ -286,7 +318,7 @@ export async function searchGovernmentServices({ query, googleKey, googleCx }) {
   }
 
   if (source !== "google-cse") {
-    const terms = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = [...new Set(trimmed.toLowerCase().split(/\s+/).filter(Boolean))];
     const matched = CURATED_PORTALS
       .map((portal) => ({ portal, score: scorePortal(portal, terms) }))
       .filter((entry) => entry.score > 0)
@@ -294,11 +326,18 @@ export async function searchGovernmentServices({ query, googleKey, googleCx }) {
       .map((entry) => ({ ...entry.portal, ...classifyDomain(entry.portal.url, entry.portal.portalId) }));
     results.push(...matched);
 
-    const ddg = await fetchDuckDuckGoScoped(trimmed);
-    if (ddg.ok && ddg.results.length > 0) {
-      source = "web+directory";
-      for (const item of ddg.results) {
-        if (!results.some((r) => r.url === item.url)) results.push(item);
+    // Only hit external DuckDuckGo HTML scrape when no local/direct match was found
+    if (results.length === 0) {
+      const ddg = await fetchDuckDuckGoScoped(trimmed);
+      if (ddg.ok && ddg.results.length > 0) {
+        source = "web+directory";
+        const seenUrls = new Set(results.map((r) => r.url));
+        for (const item of ddg.results) {
+          if (!seenUrls.has(item.url)) {
+            seenUrls.add(item.url);
+            results.push(item);
+          }
+        }
       }
     }
   }
@@ -306,11 +345,13 @@ export async function searchGovernmentServices({ query, googleKey, googleCx }) {
   const weight = (item) => (item.isOfficial ? 0 : item.trustTier === "test-portal" ? 1 : 2);
   results.sort((a, b) => weight(a) - weight(b));
 
-  return {
+  const payload = {
     query: trimmed,
     source,
     warning,
     googleSearchUrl,
     results: results.slice(0, 12),
   };
+  setCachedSearch(cacheKey, payload);
+  return payload;
 }

@@ -1,6 +1,11 @@
 import { detectPortalFromQuery, detectPortalFromUrl, queryPortalKnowledge } from "./portals/index.mjs";
 import { searchOfficialSources } from "./search-service.mjs";
-import { buildGuidanceActionSequence, classifyPortalError, sanitizeTarget, validateActionPlan } from "./action-engine.mjs";
+import {
+  buildContextIndex,
+  buildGuidanceActionSequence,
+  sanitizeTarget,
+  validateActionPlan,
+} from "./action-engine.mjs";
 import { getProviderSettings, getServerConfig, recordUsage } from "./provider-config.mjs";
 
 /**
@@ -93,77 +98,26 @@ export function sanitizePageContext(rawContext = {}, privacyRedaction = true) {
   };
 }
 
-const GEMINI_FUNCTION_DECLARATIONS = [
-  {
-    name: "get_portal_knowledge",
-    description: "Retrieve verified official portal workflows, menu navigation paths, form field aliases, document rules, validation errors, and official support links for one of the 5 supported Indian government portals (passport-seva, uidai, digilocker, epfo, parivahan).",
-    parameters: {
-      type: "OBJECT",
-      properties: {
-        portalId: { type: "STRING", description: "One of: passport-seva, uidai, digilocker, epfo, parivahan" },
-        topic: { type: "STRING", description: "User topic, workflow, or error phrase" },
-      },
-      required: ["portalId"],
-    },
-  },
-  {
-    name: "search_official_sources",
-    description: "Search live official government sources (.gov.in / portal official domains) when the user asks about current fees, notifications, deadlines, or up-to-date official rules.",
-    parameters: {
-      type: "OBJECT",
-      properties: {
-        query: { type: "STRING", description: "Search query for official government portal pages" },
-        portalId: { type: "STRING", description: "Optional portalId to scope official domain search" },
-      },
-      required: ["query"],
-    },
-  },
-  {
-    name: "get_active_page_context",
-    description: "Inspect the currently open Chrome tab or embedded webpage headings, sections, buttons, links, form fields, visible errors, and focused/selected element.",
-    parameters: {
-      type: "OBJECT",
-      properties: {},
-    },
-  },
-  {
-    name: "emit_website_actions",
-    description: "Emit validated visual guidance actions to execute on the active webpage (scroll, highlight in blue/red, draw animated arrow, show tooltip, or ask user to disambiguate).",
-    parameters: {
-      type: "OBJECT",
-      properties: {
-        actions: {
-          type: "ARRAY",
-          description: "Ordered list of safe actions (CLEAR_HIGHLIGHT, FIND_ELEMENT, SCROLL_TO_ELEMENT, HIGHLIGHT_ELEMENT, SHOW_ARROW, SHOW_TOOLTIP, ASK_USER_TO_SELECT_ELEMENT, EXPLAIN_PAGE, DETECT_ERROR)",
-          items: {
-            type: "OBJECT",
-            properties: {
-              type: { type: "STRING" },
-              style: { type: "STRING" },
-              label: { type: "STRING" },
-              message: { type: "STRING" },
-              target: {
-                type: "OBJECT",
-                properties: {
-                  elementId: { type: "STRING" },
-                  sectionId: { type: "STRING" },
-                  accessibleName: { type: "STRING" },
-                  labelHint: { type: "STRING" },
-                  role: { type: "STRING" },
-                },
-              },
-            },
-            required: ["type"],
-          },
-        },
-        confidence: { type: "NUMBER", description: "0.0 to 1.0 confidence in target match" },
-      },
-      required: ["actions"],
-    },
-  },
-];
+const LIVE_INFO_QUERY_RE = /\b(fee|fees|cost|charge|charges|deadline|last\s*date|notification|circular|latest|current|202\d|update|updated|rule|rules|eligib|validity)\b/i;
 
-async function callGeminiTurn({ apiKey, model, timeoutMs, systemInstruction, contents }) {
+function compactPortalKnowledge(kb) {
+  if (!kb) return null;
+  return {
+    portalId: kb.portalId,
+    portalName: kb.portalName,
+    homepageUrl: kb.homepageUrl,
+    serviceUrls: (kb.serviceUrls || []).slice(0, 5),
+    navigationMenus: (kb.navigationMenus || []).slice(0, 6),
+    relevantWorkflows: kb.relevantWorkflows || [],
+    formFields: (kb.formFields || []).slice(0, 12),
+    documents: (kb.documents || []).slice(0, 8),
+    validationRules: (kb.validationRules || []).slice(0, 8),
+    commonErrors: (kb.commonErrors || []).slice(0, 6),
+    support: kb.support || null,
+  };
+}
+
+async function callGeminiSingleShot({ apiKey, model, timeoutMs, systemInstruction, contents }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -176,8 +130,10 @@ async function callGeminiTurn({ apiKey, model, timeoutMs, systemInstruction, con
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents,
-        tools: [{ functionDeclarations: GEMINI_FUNCTION_DECLARATIONS }],
-        generationConfig: { temperature: 0.2 },
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json",
+        },
       }),
     });
     const data = await res.json();
@@ -216,7 +172,8 @@ function parseFinalAssistantPayload(rawText, ctx, toolEmittedActions) {
   }
 
   if (parsed && typeof parsed === "object") {
-    const actionsFromJson = validateActionPlan(parsed.actions, ctx);
+    const ctxIndex = buildContextIndex(ctx);
+    const actionsFromJson = validateActionPlan(parsed.actions, ctxIndex);
     const actions = toolEmittedActions.length > 0 ? toolEmittedActions : actionsFromJson;
     const steps = Array.isArray(parsed.steps)
       ? parsed.steps.slice(0, 8).map((st, idx) => {
@@ -228,9 +185,9 @@ function parseFinalAssistantPayload(rawText, ctx, toolEmittedActions) {
               labelHint: st.target?.labelHint || st.title || "",
               role: st.target?.role || "any",
             },
-            ctx
+            ctxIndex
           );
-          const stActions = validateActionPlan(st.actions, ctx);
+          const stActions = validateActionPlan(st.actions, ctxIndex);
           return {
             stepNumber: idx + 1,
             title: String(st.title || `Step ${idx + 1}`),
@@ -306,15 +263,35 @@ export async function generateCopilotResponse({ body }) {
   const googleKey = getServerConfig("GOOGLE_CSE_API_KEY");
   const googleCx = getServerConfig("GOOGLE_CSE_CX");
 
+  const collectedCitations = [];
+  const usedTools = ["pregrounded-context"];
+  if (portalKnowledge?.sources) {
+    collectedCitations.push(...portalKnowledge.sources);
+    usedTools.push("portal-knowledge");
+  }
+
+  let liveSearchData = null;
+  if (LIVE_INFO_QUERY_RE.test(lastUserMsg)) {
+    liveSearchData = await searchOfficialSources({
+      query: lastUserMsg,
+      portalId: portalPack?.portalId || "",
+      googleKey,
+      googleCx,
+    });
+    usedTools.push("search_official_sources");
+    if (liveSearchData.officialResults?.length) {
+      collectedCitations.push(...liveSearchData.officialResults.slice(0, 3));
+    } else if (liveSearchData.verifiedPortalUrls?.length) {
+      collectedCitations.push(...liveSearchData.verifiedPortalUrls.slice(0, 2));
+    }
+  }
+
   const systemInstruction = `You are MorphWeb AI, a specialist Indian government portal navigation assistant powered by Gemini.
 Supported specialist portals: Passport Seva (passportindia.gov.in), UIDAI/Aadhaar (uidai.gov.in), DigiLocker (digilocker.gov.in), EPFO (epfindia.gov.in), and Parivahan (parivahan.gov.in).
 
 STRICT RULES:
-1. Ground every answer in:
-   - the active webpage context (call get_active_page_context when needed),
-   - the verified portal pack (call get_portal_knowledge), and
-   - live official sources (call search_official_sources whenever the user asks about current fees, deadlines, rules, or updates).
-2. Whenever a reliable target element or section exists on the open page, ALWAYS call emit_website_actions with CLEAR_HIGHLIGHT, FIND_ELEMENT, SCROLL_TO_ELEMENT, HIGHLIGHT_ELEMENT, SHOW_ARROW, and SHOW_TOOLTIP pointing to the real elementId/sectionId/accessibleName! Do not just return links or say "click the button" without emitting actions.
+1. Ground every answer in the pre-loaded ACTIVE_PAGE_CONTEXT, PORTAL_KNOWLEDGE, and LIVE_OFFICIAL_SOURCES below.
+2. Whenever a reliable target element or section exists on the open page, ALWAYS include validated visual actions in the "actions" array (CLEAR_HIGHLIGHT, FIND_ELEMENT, SCROLL_TO_ELEMENT, HIGHLIGHT_ELEMENT, SHOW_ARROW, SHOW_TOOLTIP) pointing to real elementId/sectionId/accessibleName from ACTIVE_PAGE_CONTEXT.
 3. Never invent government fees, deadlines, eligibility criteria, or URLs. If unsure, state that it must be confirmed on the official portal.
 4. Never ask for or transmit passwords, OTPs, full Aadhaar/PAN numbers, or perform submissions/payments.
 5. For errors, classify errorCategory (user_input | missing_field | session_expired | server_error) using verified portal rules, highlight the exact field in 'error-red', and never blame user input for server errors.
@@ -324,12 +301,27 @@ DETECTED PORTAL: ${portalPack ? `${portalPack.portalName} (${portalPack.portalId
 CURRENT TASK MEMORY: ${taskMemory.currentTask || "None"} | Completed steps: ${(taskMemory.completedSteps || []).join(", ") || "None"}
 REQUESTED INTENT MODE: ${mode}
 
-After calling any needed tools, respond with valid JSON:
+ACTIVE_PAGE_CONTEXT:
+${JSON.stringify(ctx)}
+
+PORTAL_KNOWLEDGE:
+${JSON.stringify(compactPortalKnowledge(portalKnowledge))}
+
+LIVE_OFFICIAL_SOURCES:
+${JSON.stringify(liveSearchData ? { officialResults: liveSearchData.officialResults.slice(0, 4), verifiedPortalUrls: liveSearchData.verifiedPortalUrls.slice(0, 3), note: liveSearchData.note } : null)}
+
+Respond ONLY with valid JSON:
 {
   "answer": "Clear, helpful guidance in ${targetLanguage} (markdown **bold** and bullets allowed).",
   "taskName": "Short 2-4 word task name",
   "errorCategory": "Optional error category",
-  "actions": [ ...optional same validated actions if not already emitted... ],
+  "actions": [
+    { "type": "CLEAR_HIGHLIGHT" },
+    { "type": "SCROLL_TO_ELEMENT", "target": { "elementId": "morph-el-N", "sectionId": "morph-sec-N", "accessibleName": "Label", "role": "any" } },
+    { "type": "HIGHLIGHT_ELEMENT", "style": "blue-glow", "target": { "elementId": "morph-el-N", "sectionId": "morph-sec-N" } },
+    { "type": "SHOW_ARROW", "label": "Short label", "target": { "elementId": "morph-el-N", "sectionId": "morph-sec-N" } },
+    { "type": "SHOW_TOOLTIP", "message": "Helpful hint", "target": { "elementId": "morph-el-N", "sectionId": "morph-sec-N" } }
+  ],
   "checklist": ["Optional checklist items"],
   "steps": [
     {
@@ -357,83 +349,17 @@ After calling any needed tools, respond with valid JSON:
     contents.push({ role: "user", parts: [{ text: "Explain this page and tell me what I can do here." }] });
   }
 
-  let toolEmittedActions = [];
-  let collectedCitations = [];
-  let usedTools = [];
-  let totalPromptTokens = 0;
-  let totalCandidateTokens = 0;
-  let totalTokens = 0;
-  let toolCallCount = 0;
-
   try {
-    let finalResponseText = "";
+    const apiResp = await callGeminiSingleShot({ apiKey, model, timeoutMs, systemInstruction, contents });
+    const usage = apiResp?.usageMetadata || {};
+    const totalPromptTokens = usage.promptTokenCount || 0;
+    const totalCandidateTokens = usage.candidatesTokenCount || 0;
+    const totalTokens = usage.totalTokenCount || 0;
 
-    for (let round = 0; round < 4; round++) {
-      const apiResp = await callGeminiTurn({ apiKey, model, timeoutMs, systemInstruction, contents });
+    const parts = apiResp?.candidates?.[0]?.content?.parts || [];
+    const finalResponseText = parts.map((p) => p.text || "").join("");
 
-      const usage = apiResp?.usageMetadata || {};
-      totalPromptTokens += usage.promptTokenCount || 0;
-      totalCandidateTokens += usage.candidatesTokenCount || 0;
-      totalTokens += usage.totalTokenCount || 0;
-
-      const candidate = apiResp?.candidates?.[0];
-      const parts = candidate?.content?.parts || [];
-      const fnCalls = parts.filter((p) => p.functionCall);
-
-      if (fnCalls.length === 0) {
-        finalResponseText = parts.map((p) => p.text || "").join("");
-        break;
-      }
-
-      contents.push({ role: "model", parts });
-
-      const fnResponseParts = [];
-      for (const part of fnCalls) {
-        toolCallCount += 1;
-        const { name, args = {} } = part.functionCall;
-        usedTools.push(name);
-        let resultObj = {};
-
-        if (name === "get_portal_knowledge") {
-          resultObj = queryPortalKnowledge(args.portalId || portalPack?.portalId, args.topic || lastUserMsg) || {
-            found: false,
-            message: "Portal is outside the 5 supported specialist portals.",
-          };
-          if (resultObj.sources) collectedCitations.push(...resultObj.sources);
-        } else if (name === "search_official_sources") {
-          resultObj = await searchOfficialSources({
-            query: args.query || lastUserMsg,
-            portalId: args.portalId || portalPack?.portalId || "",
-            googleKey,
-            googleCx,
-          });
-          if (resultObj.officialResults?.length) {
-            collectedCitations.push(...resultObj.officialResults.slice(0, 3));
-          } else if (resultObj.verifiedPortalUrls?.length) {
-            collectedCitations.push(...resultObj.verifiedPortalUrls.slice(0, 2));
-          }
-        } else if (name === "get_active_page_context") {
-          resultObj = ctx;
-        } else if (name === "emit_website_actions") {
-          const valid = validateActionPlan(args.actions || [], ctx);
-          toolEmittedActions = valid;
-          resultObj = { accepted: true, actionCount: valid.length, confidence: args.confidence ?? null };
-        } else {
-          resultObj = { error: `Unknown tool: ${name}` };
-        }
-
-        fnResponseParts.push({
-          functionResponse: {
-            name,
-            response: resultObj,
-          },
-        });
-      }
-
-      contents.push({ role: "user", parts: fnResponseParts });
-    }
-
-    const parsed = parseFinalAssistantPayload(finalResponseText, ctx, toolEmittedActions);
+    const parsed = parseFinalAssistantPayload(finalResponseText, ctx, []);
     if (parsed.citations.length === 0 && collectedCitations.length > 0) {
       parsed.citations = collectedCitations.slice(0, 4);
     }
@@ -446,7 +372,7 @@ After calling any needed tools, respond with valid JSON:
       promptTokens: totalPromptTokens,
       candidateTokens: totalCandidateTokens,
       totalTokens,
-      toolCalls: toolCallCount,
+      toolCalls: usedTools.length,
     });
 
     return {
@@ -457,7 +383,7 @@ After calling any needed tools, respond with valid JSON:
       portalId: portalPack?.portalId || null,
       portalName: portalPack?.portalName || "Unlisted Website",
       contextGrounded: Boolean(ctx.url || ctx.sections.length > 0),
-      usedTools: [...new Set(usedTools)],
+      usedTools,
       usage: { promptTokens: totalPromptTokens, candidateTokens: totalCandidateTokens, totalTokens },
       ...parsed,
     };

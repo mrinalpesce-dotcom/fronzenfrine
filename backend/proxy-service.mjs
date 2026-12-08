@@ -68,9 +68,18 @@ export async function assertSafeExternalUrl(rawUrl) {
   return parsed;
 }
 
+const bridgeCache = new Map();
+
 function getBridgeScript(bridgePath) {
   try {
-    return fs.readFileSync(bridgePath, "utf8");
+    const stat = fs.statSync(bridgePath);
+    const cached = bridgeCache.get(bridgePath);
+    if (cached && cached.mtimeMs === stat.mtimeMs) {
+      return cached.code;
+    }
+    const code = fs.readFileSync(bridgePath, "utf8");
+    bridgeCache.set(bridgePath, { mtimeMs: stat.mtimeMs, code });
+    return code;
   } catch {
     return "";
   }

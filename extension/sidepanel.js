@@ -10,6 +10,9 @@ const scanBtn = document.getElementById("scanBtn");
 
 let currentContext = { url: "", title: "", headings: [], sections: [], forms: [], buttons: [], visibleErrors: [] };
 let history = [];
+let lastScreenedUrl = "";
+let lastErrorNotified = "";
+let statusLoaded = false;
 
 async function refreshStatus() {
   try {
@@ -54,7 +57,10 @@ function addMsg(role, text, actions = [], citations = []) {
 }
 
 function scanActiveTab(autoGreet = false) {
-  refreshStatus();
+  if (!statusLoaded) {
+    statusLoaded = true;
+    refreshStatus();
+  }
   chrome.runtime.sendMessage({ target: "tab", payload: { type: "GET_CONTEXT" } }, async (resp) => {
     if (!resp?.ok || !resp.data?.context) {
       tabInfoEl.textContent = "Disconnected — reload the government tab.";
@@ -70,7 +76,10 @@ function scanActiveTab(autoGreet = false) {
     } catch {
       portalBadgeEl.textContent = "Portal: —";
     }
-    if (autoGreet) await askCopilot("Analyze this tab and tell me how you can help.", "screen", true);
+    if (autoGreet && currentContext.url !== lastScreenedUrl) {
+      lastScreenedUrl = currentContext.url;
+      await askCopilot("Analyze this tab and tell me how you can help.", "screen", true);
+    }
   });
 }
 
@@ -114,6 +123,9 @@ chatForm.addEventListener("submit", (e) => {
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === "MORPHWEB_ERROR_UPDATE" && msg.errors?.length) {
+    const sig = msg.errors.map((e) => e.text).join("|");
+    if (sig === lastErrorNotified) return;
+    lastErrorNotified = sig;
     currentContext = msg.context || currentContext;
     askCopilot(`Error detected: ${msg.errors[0].text}`, "error_diagnosis", true);
   } else if (msg?.type === "MORPHWEB_ELEMENT_PICKED" && msg.element) {

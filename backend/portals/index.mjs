@@ -13,6 +13,20 @@ export const PORTAL_PACKS = [
 ];
 
 const PACK_BY_ID = new Map(PORTAL_PACKS.map((p) => [p.portalId, p]));
+const WORKFLOW_HAY_MAP = new WeakMap();
+const ERROR_HAY_MAP = new WeakMap();
+
+for (const pack of PORTAL_PACKS) {
+  for (const wf of pack.workflows) {
+    WORKFLOW_HAY_MAP.set(
+      wf,
+      `${wf.title} ${wf.goalKeywords.join(" ")} ${wf.steps.map((s) => `${s.title} ${s.instruction}`).join(" ")}`.toLowerCase()
+    );
+  }
+  for (const err of pack.commonErrors) {
+    ERROR_HAY_MAP.set(err, `${err.errorPattern} ${err.cause} ${err.solution}`.toLowerCase());
+  }
+}
 
 export function getPortalPack(portalId) {
   return PACK_BY_ID.get(portalId) || null;
@@ -64,12 +78,15 @@ export function queryPortalKnowledge(portalId, topic = "") {
   if (!pack) return null;
 
   const q = String(topic || "").toLowerCase();
-  const terms = q.split(/\s+/).filter((w) => w.length >= 2);
+  const terms = [...new Set(q.split(/\s+/).filter((w) => w.length >= 2))];
 
   const scoredWorkflows = pack.workflows
     .map((wf) => {
-      const hay = `${wf.title} ${wf.goalKeywords.join(" ")} ${wf.steps.map((s) => `${s.title} ${s.instruction}`).join(" ")}`.toLowerCase();
-      const score = terms.reduce((acc, t) => acc + (hay.includes(t) ? 2 : 0), 0);
+      const hay = WORKFLOW_HAY_MAP.get(wf) || "";
+      let score = 0;
+      for (const t of terms) {
+        if (hay.includes(t)) score += 2;
+      }
       return { wf, score };
     })
     .sort((a, b) => b.score - a.score);
@@ -79,9 +96,10 @@ export function queryPortalKnowledge(portalId, topic = "") {
       ? scoredWorkflows.filter((w) => w.score > 0).slice(0, 2).map((w) => w.wf)
       : pack.workflows.slice(0, 2);
 
-  const relevantErrors = pack.commonErrors.filter((err) =>
-    terms.some((t) => `${err.errorPattern} ${err.cause} ${err.solution}`.toLowerCase().includes(t))
-  );
+  const relevantErrors = pack.commonErrors.filter((err) => {
+    const hay = ERROR_HAY_MAP.get(err) || "";
+    return terms.some((t) => hay.includes(t));
+  });
 
   return {
     portalId: pack.portalId,

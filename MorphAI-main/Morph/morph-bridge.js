@@ -135,10 +135,22 @@
   function isVisibleElement(el) {
     if (!el || el.nodeType !== 1) return false;
     if (el === shadowHost || el.closest?.("#morphweb-shadow-host")) return false;
-    const style = window.getComputedStyle(el);
-    if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") return false;
     const rect = el.getBoundingClientRect();
-    return rect.width >= 16 && rect.height >= 14;
+    if (rect.width < 16 || rect.height < 14) return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden" && style.opacity !== "0";
+  }
+
+  function buildLabelMap() {
+    const map = new Map();
+    document.querySelectorAll("label[for]").forEach((lbl) => {
+      const targetId = lbl.getAttribute("for");
+      if (targetId && !map.has(targetId)) {
+        const txt = cleanText(lbl.textContent);
+        if (txt) map.set(targetId, txt);
+      }
+    });
+    return map;
   }
 
   function setLiveScreenMode(mode, labelText) {
@@ -151,17 +163,20 @@
     if (edgeLabelEl) edgeLabelEl.textContent = labelText || (mode === "screening" ? "Analyzing Page…" : "Live Screening Active");
   }
 
-  function getAccessibleLabel(el) {
+  function getAccessibleLabel(el, labelMap = null) {
     if (!el) return "";
     const aria = el.getAttribute("aria-label");
     if (aria) return cleanText(aria);
     if (el.id) {
-      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      if (lbl) return cleanText(lbl.innerText);
+      if (labelMap && labelMap.has(el.id)) return labelMap.get(el.id);
+      if (!labelMap) {
+        const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+        if (lbl) return cleanText(lbl.textContent);
+      }
     }
     const wrap = el.closest("label");
-    if (wrap) return cleanText(wrap.innerText);
-    return cleanText(el.innerText || el.getAttribute("placeholder") || el.getAttribute("name") || el.getAttribute("title") || "");
+    if (wrap) return cleanText(wrap.textContent);
+    return cleanText(el.textContent || el.getAttribute("placeholder") || el.getAttribute("name") || el.getAttribute("title") || "");
   }
 
   function ensureElementId(el, counterRef) {
@@ -202,10 +217,11 @@
   }
 
   function extractPageContext() {
+    const labelMap = buildLabelMap();
     const headings = [];
     document.querySelectorAll("h1, h2, h3").forEach((h) => {
       if (isVisibleElement(h)) {
-        const txt = cleanText(h.innerText);
+        const txt = cleanText(h.textContent);
         if (txt) headings.push(txt.slice(0, 90));
       }
     });
@@ -218,7 +234,7 @@
 
     function addSection(el) {
       if (!isVisibleElement(el)) return;
-      const text = cleanText(el.innerText);
+      const text = cleanText(el.textContent);
       if (text.length < 20) return;
       if (el.tagName === "MAIN" && el.querySelectorAll("section, article, form").length >= 2) return;
       if (seen.has(el)) return;
@@ -230,7 +246,7 @@
         el.setAttribute(SEC_ATTR, morphId);
       }
       const hEl = el.querySelector("h1, h2, h3, h4, legend, strong, summary");
-      const heading = hEl ? cleanText(hEl.innerText).slice(0, 90) : el.getAttribute("aria-label") || el.tagName.toLowerCase();
+      const heading = hEl ? cleanText(hEl.textContent).slice(0, 90) : el.getAttribute("aria-label") || el.tagName.toLowerCase();
       sections.push({ id: morphId, tag: el.tagName.toLowerCase(), heading: heading || "Section " + (sections.length + 1), textPreview: text.slice(0, 380) });
     }
 
@@ -243,26 +259,39 @@
     }
 
     const forms = [];
+    const inlineErrors = [];
+    const seenErrors = new Set();
     document.querySelectorAll("input, select, textarea").forEach((field) => {
       if (!isVisibleElement(field)) return;
       const type = (field.getAttribute("type") || field.tagName).toLowerCase();
       if (type === "hidden") return;
       const sec = field.closest(`[${SEC_ATTR}]`);
+      const sectionId = sec ? sec.getAttribute(SEC_ATTR) : "";
+      const eid = ensureElementId(field, elCounter);
+      const label = getAccessibleLabel(field, labelMap).slice(0, 80);
+      const validationMessage = cleanText(field.validationMessage || "").slice(0, 120);
       forms.push({
-        id: ensureElementId(field, elCounter),
-        sectionId: sec ? sec.getAttribute(SEC_ATTR) : "",
-        label: getAccessibleLabel(field).slice(0, 80),
+        id: eid,
+        sectionId,
+        label,
         type,
         required: field.required || field.getAttribute("aria-required") === "true",
         placeholder: cleanText(field.getAttribute("placeholder") || "").slice(0, 60),
-        validationMessage: cleanText(field.validationMessage || "").slice(0, 120),
+        validationMessage,
       });
+      if (validationMessage) {
+        const errText = `${label || field.name || "Field"}: ${validationMessage}`;
+        if (!seenErrors.has(errText)) {
+          seenErrors.add(errText);
+          inlineErrors.push({ sectionId, elementId: eid, text: errText.slice(0, 220) });
+        }
+      }
     });
 
     const buttons = [];
     document.querySelectorAll("button, a[href], input[type='submit'], input[type='button']").forEach((btn) => {
       if (!isVisibleElement(btn)) return;
-      const label = getAccessibleLabel(btn);
+      const label = getAccessibleLabel(btn, labelMap);
       if (!label) return;
       const sec = btn.closest(`[${SEC_ATTR}]`);
       buttons.push({
@@ -274,6 +303,17 @@
       });
     });
 
+    document
+      .querySelectorAll('[role="alert"], .error, .error-banner, .error-message, .invalid-feedback, .field-error, .alert-danger, [aria-invalid="true"]')
+      .forEach((node) => {
+        if (!isVisibleElement(node)) return;
+        const text = cleanText(node.textContent || node.validationMessage || "");
+        if (!text || text.length < 3 || seenErrors.has(text)) return;
+        seenErrors.add(text);
+        const sec = node.closest(`[${SEC_ATTR}]`);
+        inlineErrors.push({ sectionId: sec ? sec.getAttribute(SEC_ATTR) : "", elementId: node.getAttribute(EL_ATTR) || "", text: text.slice(0, 220) });
+      });
+
     const active = document.activeElement;
     let focusedElement = null;
     if (active && active !== document.body && isVisibleElement(active)) {
@@ -283,8 +323,8 @@
         sectionId: sec ? sec.getAttribute(SEC_ATTR) : "",
         tag: active.tagName.toLowerCase(),
         role: active.getAttribute("role") || active.tagName.toLowerCase(),
-        label: getAccessibleLabel(active),
-        text: cleanText(active.innerText || "").slice(0, 140),
+        label: getAccessibleLabel(active, labelMap),
+        text: cleanText(active.textContent || "").slice(0, 140),
       };
     }
 
@@ -295,7 +335,7 @@
       sections: sections.slice(0, 28),
       forms: forms.slice(0, 35),
       buttons: buttons.slice(0, 35),
-      visibleErrors: detectVisibleErrors(),
+      visibleErrors: inlineErrors.slice(0, 8),
       focusedElement,
     };
   }
@@ -568,21 +608,34 @@
     }
   }
 
+  let posRaf = 0;
+  function schedulePositionTrackedBoxes() {
+    if (trackedTargets.length === 0 || posRaf) return;
+    posRaf = requestAnimationFrame(() => {
+      posRaf = 0;
+      positionTrackedBoxes();
+    });
+  }
+
+  let pickerRaf = 0;
   document.addEventListener("mousemove", (event) => {
-    if (!pickerMode) return;
+    if (!pickerMode || pickerRaf) return;
     const target = event.target;
-    if (!target || !isVisibleElement(target)) return;
-    ensureShadowOverlay();
-    if (!pickerBox) {
-      pickerBox = document.createElement("div");
-      pickerBox.className = "picker-box";
-      shadowRoot.appendChild(pickerBox);
-    }
-    const r = target.getBoundingClientRect();
-    pickerBox.style.top = r.top - 2 + "px";
-    pickerBox.style.left = r.left - 2 + "px";
-    pickerBox.style.width = r.width + 4 + "px";
-    pickerBox.style.height = r.height + 4 + "px";
+    pickerRaf = requestAnimationFrame(() => {
+      pickerRaf = 0;
+      if (!pickerMode || !target || !isVisibleElement(target)) return;
+      ensureShadowOverlay();
+      if (!pickerBox) {
+        pickerBox = document.createElement("div");
+        pickerBox.className = "picker-box";
+        shadowRoot.appendChild(pickerBox);
+      }
+      const r = target.getBoundingClientRect();
+      pickerBox.style.top = r.top - 2 + "px";
+      pickerBox.style.left = r.left - 2 + "px";
+      pickerBox.style.width = r.width + 4 + "px";
+      pickerBox.style.height = r.height + 4 + "px";
+    });
   }, true);
 
   document.addEventListener("click", (event) => {
@@ -673,8 +726,8 @@
   }, true);
 
   // Capture-phase scroll tracks both window and nested scroll containers!
-  window.addEventListener("scroll", positionTrackedBoxes, { passive: true, capture: true });
-  window.addEventListener("resize", positionTrackedBoxes);
+  window.addEventListener("scroll", schedulePositionTrackedBoxes, { passive: true, capture: true });
+  window.addEventListener("resize", schedulePositionTrackedBoxes);
   window.addEventListener("popstate", () => setTimeout(() => notifyParentReady(true), 150));
   window.addEventListener("hashchange", () => setTimeout(() => notifyParentReady(true), 150));
 
@@ -705,9 +758,23 @@
       if (!relevant) return;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        checkAndReportErrors();
-        positionTrackedBoxes();
-        notifyParentReady(false);
+        schedulePositionTrackedBoxes();
+        const context = extractPageContext();
+        if (liveScreenMode !== "off") {
+          const errors = context.visibleErrors || [];
+          const signature = errors.map((e) => e.text).join("|");
+          if (errors.length > 0 && signature !== lastErrorSignature) {
+            lastErrorSignature = signature;
+            window.parent.postMessage({ type: "morphweb:error-detected", errors }, "*");
+          } else if (errors.length === 0) {
+            lastErrorSignature = "";
+          }
+        }
+        const sig = `${context.url}|${context.sections.length}|${context.forms.length}|${context.buttons.length}`;
+        if (sig !== lastContextSignature) {
+          lastContextSignature = sig;
+          window.parent.postMessage({ type: "morphweb:page-ready", context }, "*");
+        }
       }, 350);
     });
     if (document.body) {

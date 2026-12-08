@@ -289,11 +289,18 @@
     updateProviderUi();
   }
 
+  let lastDetectedKey = "";
+  let lastDetectedInfo = { portalId: null, portalName: "Unlisted Website" };
+
   async function detectPortalInfo(url, title) {
+    const key = `${url || ""}|${title || ""}`;
+    if (key === lastDetectedKey) return lastDetectedInfo;
     try {
       const res = await fetch(`/api/portal-detect?url=${encodeURIComponent(url || "")}&title=${encodeURIComponent(title || "")}`);
       if (res.ok) {
         const info = await res.json();
+        lastDetectedKey = key;
+        lastDetectedInfo = info;
         el.portalBadgeLabel.textContent = info.portalId ? `PORTAL: ${info.portalName.toUpperCase()}` : "PORTAL: GENERAL / UNLISTED";
         return info;
       }
@@ -767,8 +774,13 @@
       if (Array.isArray(data.actions) && data.actions.length > 0 && !guidePaused) {
         dispatchActionPlan(data.actions);
       }
+      if (data.usage) {
+        providerStatus.usage = providerStatus.usage || { totalRequests: 0, totalTokens: 0 };
+        providerStatus.usage.totalRequests = (providerStatus.usage.totalRequests || 0) + 1;
+        providerStatus.usage.totalTokens = (providerStatus.usage.totalTokens || 0) + (data.usage.totalTokens || 0);
+        updateProviderUi();
+      }
       setConnectionStatus("AI ready.", "active");
-      fetchServerConfig();
     } catch (err) {
       appendChatMessage({ role: "assistant", meta: "AI Provider Error", text: err.message });
     } finally {
