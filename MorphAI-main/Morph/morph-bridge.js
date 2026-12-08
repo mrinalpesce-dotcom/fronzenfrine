@@ -120,7 +120,7 @@
     style.id = "morphweb-host-styles";
     style.textContent = `
       .morphweb-keyword-mark { background: #dbeafe !important; color: #1e3a8a !important; padding: 1px 4px !important; border-radius: 4px !important; }
-      html.morphweb-has-highlight.morphweb-privacy-shield [data-morph-id]:not(.morphweb-active-target) { opacity: 0.56 !important; transition: opacity 0.25s ease !important; }
+      html.morphweb-has-highlight.morphweb-privacy-shield [data-morph-id]:not(.morphweb-active-target) { opacity: 0.85 !important; transition: opacity 0.25s ease !important; }
       html.morphweb-has-highlight.morphweb-privacy-shield [data-morph-id]:not(.morphweb-active-target):hover { opacity: 0.96 !important; }
       html.morphweb-privacy-shield input[type="password"] { filter: blur(4px) !important; }
       html.morphweb-reading-mode body { max-width: 860px !important; margin: 0 auto !important; padding: 24px !important; background: #f8fafc !important; color: #0f172a !important; line-height: 1.75 !important; }
@@ -351,6 +351,15 @@
     if (spotlightLayer) spotlightLayer.innerHTML = "";
   }
 
+  function labelsCompatible(elLabel, nameHint) {
+    if (!nameHint) return true;
+    const lbl = cleanText(elLabel).toLowerCase();
+    if (!lbl) return false;
+    if (lbl.includes(nameHint) || nameHint.includes(lbl)) return true;
+    const words = nameHint.split(/\s+/).filter((w) => w.length >= 3);
+    return words.length === 0 || words.some((w) => lbl.includes(w));
+  }
+
   /**
    * Confidence-scored target resolution.
    * Returns { status: "matched", element, confidence } | { status: "ambiguous", candidates } | { status: "not_found" }
@@ -358,14 +367,14 @@
   function resolveTargetWithConfidence(target = {}) {
     if (!target || typeof target !== "object") return { status: "not_found" };
 
+    const nameHint = cleanText(target.accessibleName || target.labelHint || "").toLowerCase();
+
     if (target.elementId) {
       const byId = document.querySelector(`[${EL_ATTR}="${CSS.escape(target.elementId)}"]`);
-      if (byId && isVisibleElement(byId)) {
+      if (byId && isVisibleElement(byId) && labelsCompatible(getAccessibleLabel(byId), nameHint)) {
         return { status: "matched", element: byId, confidence: 1.0 };
       }
     }
-
-    const nameHint = cleanText(target.accessibleName || target.labelHint || "").toLowerCase();
     if (nameHint) {
       let query = "button, a[href], input, select, textarea, [role='button'], [role='link']";
       if (target.role === "button") query = "button, input[type='submit'], input[type='button'], [role='button']";

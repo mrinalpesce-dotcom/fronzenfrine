@@ -236,13 +236,24 @@
     if (spotlightLayer) spotlightLayer.innerHTML = "";
   }
 
+  function labelsCompatible(elLabel, hint) {
+    if (!hint) return true;
+    const lbl = cleanText(elLabel).toLowerCase();
+    if (!lbl) return false;
+    if (lbl.includes(hint) || hint.includes(lbl)) return true;
+    const words = hint.split(/\s+/).filter((w) => w.length >= 3);
+    return words.length === 0 || words.some((w) => lbl.includes(w));
+  }
+
   function resolveTargetWithConfidence(target = {}) {
     if (!target || typeof target !== "object") return { status: "not_found" };
+    const hint = cleanText(target.accessibleName || target.labelHint || "").toLowerCase();
     if (target.elementId) {
       const el = document.querySelector(`[${EL_ATTR}="${CSS.escape(target.elementId)}"]`);
-      if (el && isVisible(el)) return { status: "matched", element: el, confidence: 1.0 };
+      if (el && isVisible(el) && labelsCompatible(getLabel(el), hint)) {
+        return { status: "matched", element: el, confidence: 1.0 };
+      }
     }
-    const hint = cleanText(target.accessibleName || target.labelHint || "").toLowerCase();
     if (hint) {
       const words = hint.split(/\s+/).filter((w) => w.length >= 3);
       const scored = [];
