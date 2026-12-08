@@ -100,25 +100,59 @@
     });
 
     const sections = [];
+    const seenSecs = new Set();
     let sCount = 1;
     let eCount = 1;
-    document.querySelectorAll("main section, section, article, form, [role='region']").forEach((el) => {
-      if (!isVisible(el)) return;
+
+    function addSection(el) {
+      if (!isVisible(el) || seenSecs.has(el)) return;
       const text = cleanText(el.textContent);
       if (text.length < 20) return;
+      if (el.tagName === "MAIN" && el.querySelectorAll("section, article, form").length >= 2) return;
+      seenSecs.add(el);
       let id = el.getAttribute(SEC_ATTR);
       if (!id) {
         id = "morph-sec-" + sCount++;
         el.setAttribute(SEC_ATTR, id);
       }
-      const h = el.querySelector("h1, h2, h3, h4, legend, strong");
+      const h = el.querySelector("h1, h2, h3, h4, legend, strong, summary");
       sections.push({
         id,
         tag: el.tagName.toLowerCase(),
-        heading: h ? cleanText(h.textContent).slice(0, 90) : el.tagName.toLowerCase(),
+        heading: h ? cleanText(h.textContent).slice(0, 90) : el.getAttribute("aria-label") || el.tagName.toLowerCase(),
         textPreview: text.slice(0, 360),
       });
-    });
+    }
+
+    document
+      .querySelectorAll("main section, section, article, form, [role='region'], [role='main'], .card, .service-card, .panel")
+      .forEach(addSection);
+
+    if (sections.length < 2) {
+      document.querySelectorAll("h1, h2, h3").forEach((h) => {
+        const container = h.closest("div, section, article, main") || h.parentElement;
+        if (container && container !== document.body && container !== document.documentElement) {
+          addSection(container);
+        }
+      });
+    }
+    if (sections.length === 0 && document.body) {
+      const mainEl = document.querySelector("main") || document.body;
+      const text = cleanText(mainEl.textContent);
+      if (text.length >= 20) {
+        let id = mainEl.getAttribute(SEC_ATTR);
+        if (!id) {
+          id = "morph-sec-" + sCount++;
+          mainEl.setAttribute(SEC_ATTR, id);
+        }
+        sections.push({
+          id,
+          tag: mainEl.tagName.toLowerCase(),
+          heading: document.title || "Main Content",
+          textPreview: text.slice(0, 360),
+        });
+      }
+    }
 
     const forms = [];
     document.querySelectorAll("input, select, textarea").forEach((field) => {
@@ -143,7 +177,7 @@
     });
 
     const buttons = [];
-    document.querySelectorAll("button, a[href], input[type='submit'], input[type='button']").forEach((btn) => {
+    document.querySelectorAll("button, a[href], input[type='submit'], input[type='button'], [role='button'], [role='link']").forEach((btn) => {
       if (!isVisible(btn)) return;
       const label = getLabel(btn, labelMap);
       if (!label) return;
@@ -157,7 +191,7 @@
         id,
         sectionId: sec ? sec.getAttribute(SEC_ATTR) : "",
         label: label.slice(0, 70),
-        kind: btn.tagName.toLowerCase() === "a" ? "link" : "button",
+        kind: btn.tagName.toLowerCase() === "a" || btn.getAttribute("role") === "link" ? "link" : "button",
         href: btn.tagName.toLowerCase() === "a" ? btn.getAttribute("href") || "" : "",
       });
     });
@@ -412,7 +446,16 @@
   }, true);
 
   document.addEventListener("click", (e) => {
-    if (!pickerMode) return;
+    if (!pickerMode) {
+      const sec = e.target.closest?.(`[${SEC_ATTR}]`);
+      chrome.runtime.sendMessage({
+        type: "MORPHWEB_USER_ACTIVITY",
+        eventType: "click",
+        elementId: e.target.getAttribute?.(EL_ATTR) || "",
+        sectionId: sec ? sec.getAttribute(SEC_ATTR) : "",
+      }).catch(() => {});
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     pickerMode = false;

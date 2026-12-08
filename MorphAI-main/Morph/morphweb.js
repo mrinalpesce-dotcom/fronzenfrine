@@ -415,9 +415,8 @@
     }
   }
 
-  function loadWebsiteInPreview(targetUrl) {
+  function loadWebsiteInPreview(targetUrl, forceEmbed = false) {
     const isLocal = targetUrl.startsWith("/");
-    browsingMode = "embedded";
     lastScreenedUrl = "";
     lastErrorNotified = "";
     const trust = classifyUrlTrust(targetUrl);
@@ -425,10 +424,17 @@
     el.trustBadge.textContent = trust.badge;
     el.currentUrlLabel.textContent = targetUrl;
     el.openExternalBtn.href = targetUrl;
-    el.tabModePanel.hidden = true;
-    el.previewLoader.hidden = false;
     el.clearHighlightBtn.hidden = true;
     detectPortalInfo(targetUrl, "");
+
+    if (!isLocal && extensionConnected && !forceEmbed) {
+      activateTabMode(targetUrl, "Opening in live Chrome tab via MorphWeb Extension…");
+      return;
+    }
+
+    browsingMode = "embedded";
+    el.tabModePanel.hidden = true;
+    el.previewLoader.hidden = false;
     setConnectionStatus("Connecting...", "screening");
     el.previewFrame.src = isLocal ? targetUrl : `/api/proxy?url=${encodeURIComponent(targetUrl)}`;
   }
@@ -883,7 +889,7 @@
     sendExtensionCommand({ type: "RESCAN" });
   });
   el.tabModeRetryEmbedBtn?.addEventListener("click", () => {
-    if (el.tabModeUrl.textContent && el.tabModeUrl.textContent !== "—") loadWebsiteInPreview(el.tabModeUrl.textContent);
+    if (el.tabModeUrl.textContent && el.tabModeUrl.textContent !== "—") loadWebsiteInPreview(el.tabModeUrl.textContent, true);
   });
 
   el.privacyShieldBtn.addEventListener("click", () => {

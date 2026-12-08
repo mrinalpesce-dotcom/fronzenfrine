@@ -17,16 +17,28 @@ async function postToRelay(endpoint, body) {
   }
 }
 
-function sendToTab(tabId, payload) {
-  return new Promise((resolve) => {
-    chrome.tabs.sendMessage(tabId, payload, (resp) => {
-      if (chrome.runtime.lastError) {
-        resolve({ ok: false, error: chrome.runtime.lastError.message });
-        return;
-      }
-      resolve({ ok: true, data: resp });
+async function sendToTab(tabId, payload) {
+  const attempt = () =>
+    new Promise((resolve) => {
+      chrome.tabs.sendMessage(tabId, payload, (resp) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, error: chrome.runtime.lastError.message });
+          return;
+        }
+        resolve({ ok: true, data: resp });
+      });
     });
-  });
+
+  let res = await attempt();
+  if (!res.ok && /Receiving end does not exist|Could not establish connection/i.test(res.error || "")) {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+      res = await attempt();
+    } catch {
+      // Tab may be a restricted chrome:// or edge:// page
+    }
+  }
+  return res;
 }
 
 async function resolveTargetTabId() {
@@ -135,7 +147,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") return;
 
   if (message.target === "tab") {
-    resolveTargetTabId().then((tabId) => {
+    resolveTargetTabId().then(async (tabId) => {
+      if (message.payload?.type === "NAVIGATE_TAB" && message.payload.url) {
+        try {
+          if (tabId) {
+            const updated = await chrome.tabs.update(tabId, { url: message.payload.url, active: true });
+            targetTabId = updated.id;
+            sendResponse({ ok: true, tabId: updated.id });
+          } else {
+            const created = await chrome.tabs.create({ url: message.payload.url, active: true });
+            targetTabId = created.id;
+            sendResponse({ ok: true, tabId: created.id });
+          }
+        } catch (err) {
+          sendResponse({ ok: false, error: err.message });
+        }
+        return;
+      }
       if (!tabId) {
         sendResponse({ ok: false, error: "No active website tab." });
         return;
@@ -145,7 +173,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  if (message.type === "MORPHWEB_CONTEXT_UPDATE" || message.type === "MORPHWEB_ERROR_UPDATE" || message.type === "MORPHWEB_ELEMENT_PICKED") {
+  if (
+    message.type === "MORPHWEB_CONTEXT_UPDATE" ||
+    message.type === "MORPHWEB_ERROR_UPDATE" ||
+    message.type === "MORPHWEB_ELEMENT_PICKED" ||
+    message.type === "MORPHWEB_USER_ACTIVITY"
+  ) {
     if (sender.tab?.id && sender.tab.url && !sender.tab.url.startsWith(BACKEND_URL)) {
       targetTabId = sender.tab.id;
       postToRelay("/api/extension/context", {

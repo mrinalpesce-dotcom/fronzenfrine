@@ -5,41 +5,82 @@
   <title>MorphWeb Copilot Side Panel</title>
   <style>
     body { margin: 0; font-family: Arial, sans-serif; background: #f8fafc; color: #0f172a; display: flex; flex-direction: column; height: 100vh; }
-    header { padding: 10px 12px; background: #ffffff; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    header strong { font-family: Georgia, serif; font-size: 14px; color: #1d4ed8; }
-    .meta { padding: 6px 12px; font-size: 11px; color: #334155; background: #eff6ff; border-bottom: 1px solid #dbeafe; display: grid; gap: 2px; }
+    header { padding: 8px 10px; background: #ffffff; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    header strong { font-family: Georgia, serif; font-size: 13.5px; color: #1d4ed8; }
+    .hdr-actions { display: flex; gap: 4px; align-items: center; }
+    .hdr-btn { font-size: 11px; padding: 4px 7px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+    .hdr-btn[aria-pressed="true"] { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; font-weight: bold; }
+    .url-bar { display: flex; gap: 4px; padding: 6px 10px; background: #ffffff; border-bottom: 1px solid #e2e8f0; }
+    .url-bar input { flex: 1; padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 11.5px; min-width: 0; }
+    .url-bar button { padding: 5px 10px; background: #0f172a; color: #fff; border: none; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; }
+    .meta { padding: 6px 10px; font-size: 11px; color: #334155; background: #eff6ff; border-bottom: 1px solid #dbeafe; display: grid; gap: 2px; }
     .status-row { display: flex; justify-content: space-between; font-size: 10px; font-weight: bold; }
-    #messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .msg { padding: 10px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
+    .walkthrough-bar { padding: 7px 10px; background: #f0f9ff; border-bottom: 1px solid #bae6fd; display: grid; gap: 6px; }
+    .walkthrough-bar[hidden] { display: none; }
+    .wt-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: bold; color: #0369a1; }
+    .wt-progress { height: 4px; background: #e0f2fe; border-radius: 999px; overflow: hidden; }
+    .wt-fill { height: 100%; background: #0284c7; width: 0%; transition: width 0.2s ease; }
+    .wt-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+    .wt-btns button { font-size: 10.5px; padding: 3px 8px; border-radius: 6px; border: 1px solid #bae6fd; background: #fff; color: #0369a1; cursor: pointer; font-weight: bold; }
+    #messages { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { padding: 9px 11px; border-radius: 12px; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
     .user { align-self: flex-end; background: #1e293b; color: #fff; max-width: 88%; }
     .bot { align-self: flex-start; background: #ffffff; border: 1px solid #e2e8f0; width: 100%; box-sizing: border-box; }
     .cite { display: block; margin-top: 6px; font-size: 11px; color: #2563eb; text-decoration: underline; }
     .hl-btn { margin-top: 6px; margin-right: 4px; background: #eff6ff; border: 1px solid #93c5fd; color: #1d4ed8; font-size: 11px; font-weight: bold; padding: 4px 8px; border-radius: 999px; cursor: pointer; }
-    form { display: flex; gap: 6px; padding: 10px; background: #ffffff; border-top: 1px solid #e2e8f0; }
-    input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 12.5px; }
+    .steps-list { display: grid; gap: 6px; margin-top: 8px; }
+    .step-card { padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; cursor: pointer; text-align: left; }
+    .step-card.active { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+    .step-card.done { border-color: #86efac; background: #f0fdf4; opacity: 0.85; }
+    .step-head { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: bold; color: #0f172a; gap: 6px; }
+    .step-num { color: #2563eb; font-size: 10.5px; white-space: nowrap; }
+    .step-detail { font-size: 11.5px; color: #475569; margin-top: 3px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .chip-btn { font-size: 11px; padding: 4px 8px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; cursor: pointer; }
+    form.chat-form { display: flex; gap: 6px; padding: 9px 10px; background: #ffffff; border-top: 1px solid #e2e8f0; }
+    form.chat-form input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 12.5px; min-width: 0; }
     button.send { background: #2563eb; color: #fff; border: none; border-radius: 999px; padding: 8px 14px; font-weight: bold; cursor: pointer; }
   </style>
 </head>
 <body>
   <header>
-    <strong>✦ MorphWeb Copilot</strong>
-    <div style="display:flex;gap:4px;">
+    <strong>✦ MorphWeb</strong>
+    <div class="hdr-actions">
       <select id="langSelect" style="font-size:11px;border:1px solid #cbd5e1;border-radius:6px;padding:3px;">
         <option value="English">EN</option>
         <option value="Hindi">HI</option>
         <option value="Kannada">KN</option>
         <option value="Tamil">TA</option>
       </select>
-      <button id="scanBtn" style="font-size:11px;padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;">Scan</button>
+      <button id="pickBtn" class="hdr-btn" title="Pick an element on the page" aria-pressed="false">🎯</button>
+      <button id="clearBtn" class="hdr-btn" title="Clear highlights">✕</button>
+      <button id="scanBtn" class="hdr-btn">Scan</button>
     </div>
   </header>
+  <form id="urlForm" class="url-bar">
+    <input id="urlInput" placeholder="Go to live website (e.g. passportindia.gov.in)" autocomplete="off">
+    <button type="submit">Go</button>
+  </form>
   <div class="meta">
     <div class="status-row"><span id="providerBadge">AI: Checking...</span><span id="portalBadge">Portal: —</span></div>
     <div id="tabInfo" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Connecting to active tab…</div>
   </div>
+  <div id="walkthroughBar" class="walkthrough-bar" hidden>
+    <div class="wt-top">
+      <span id="wtStepText">Step 1 of 1</span>
+      <button id="wtEndBtn" type="button" style="border:none;background:none;color:#64748b;cursor:pointer;font-size:11px;">End ✕</button>
+    </div>
+    <div class="wt-progress"><div id="wtFill" class="wt-fill"></div></div>
+    <div class="wt-btns">
+      <button id="wtPrevBtn" type="button">◀ Prev</button>
+      <button id="wtNextBtn" type="button">Next ▶</button>
+      <button id="wtPauseBtn" type="button">⏸ Pause</button>
+      <button id="wtRepeatBtn" type="button">↻ Point</button>
+    </div>
+  </div>
   <div id="messages"></div>
-  <form id="chatForm">
-    <input id="chatInput" placeholder="Ask about this government page..." autocomplete="off">
+  <form id="chatForm" class="chat-form">
+    <input id="chatInput" placeholder="Ask or type 'walkthrough'..." autocomplete="off">
     <button type="submit" class="send">Ask</button>
   </form>
   <script src="sidepanel.js"></script>
